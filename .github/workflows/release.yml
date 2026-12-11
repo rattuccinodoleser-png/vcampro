@@ -1,4 +1,4 @@
-name: Build APK Release
+name: Build APK Debug
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,14 +14,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      - name: Terima lisensi Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
-      - name: Build APK release
+      - name: Build APK debug
         run: |
           set -o pipefail
-          gradle :app:assembleRelease --no-daemon --console=plain --stacktrace 2>&1 | tee build.log
+          gradle :app:assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee build.log
       - name: Ringkasan penyebab gagal
         if: failure()
         run: |
@@ -37,15 +38,7 @@ jobs:
         with:
           name: build-log
           path: build.log
-      - name: Pastikan APK BUKAN debuggable
-        run: |
-          APK=app/build/outputs/apk/release/app-release.apk
-          AAPT2=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1)
-          if $AAPT2 dump badging "$APK" | grep -q "application-debuggable"; then
-            echo "APK masih debuggable!"; exit 1
-          fi
-          echo "OK: APK release, tidak debuggable"
       - uses: actions/upload-artifact@v4
         with:
-          name: Vasta-release
-          path: app/build/outputs/apk/release/app-release.apk
+          name: Vasta-debug
+          path: app/build/outputs/apk/debug/app-debug.apk

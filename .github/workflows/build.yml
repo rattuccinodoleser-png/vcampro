@@ -8,11 +8,20 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: CamPro
     steps:
       - uses: actions/checkout@v4
+      - name: Cari folder proyek Gradle
+        id: proj
+        run: |
+          f=$(find . -maxdepth 4 -name settings.gradle.kts -not -path "./.git/*" | head -1)
+          if [ -z "$f" ]; then
+            echo "settings.gradle.kts TIDAK ditemukan. Isi repositori:"
+            find . -maxdepth 3 -not -path "./.git/*" | head -80
+            exit 1
+          fi
+          dir=$(dirname "$f")
+          echo "Proyek ada di: $dir"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,16 +32,17 @@ jobs:
         with:
           gradle-version: 8.11.1
       - name: Build APK debug
+        working-directory: ${{ steps.proj.outputs.dir }}
         run: |
           set -o pipefail
-          gradle :app:assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee build.log
+          gradle :app:assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
       - name: Ringkasan penyebab gagal
         if: failure()
         run: |
           {
             echo "## Penyebab build gagal"
             echo '```'
-            grep -E "^e: |What went wrong|Execution failed|Caused by|Could not|Unresolved|error:" -A4 build.log | head -100
+            grep -E "^e: |What went wrong|Execution failed|Caused by|Could not|Unresolved|error:" -A4 build.log | head -100 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Unggah log build
@@ -40,9 +50,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-log
-          path: CamPro/build.log
+          path: build.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: Vasta-debug
-          path: CamPro/app/build/outputs/apk/debug/app-debug.apk
-          
+          path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk

@@ -10,14 +10,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Cari folder proyek Gradle
+      - name: Siapkan proyek
         id: proj
         run: |
           f=$(find . -maxdepth 4 -name settings.gradle.kts -not -path "./.git/*" | head -1)
           if [ -z "$f" ]; then
-            echo "settings.gradle.kts TIDAK ditemukan. Isi repositori:"
-            find . -maxdepth 3 -not -path "./.git/*" | head -80
-            exit 1
+            z=$(ls ./*.zip 2>/dev/null | head -1)
+            if [ -z "$z" ]; then
+              echo "Tidak ada proyek maupun berkas .zip. Isi repositori:"
+              ls -la
+              exit 1
+            fi
+            echo "Mengekstrak $z"
+            mkdir -p proj
+            unzip -q "$z" -d proj
+            f=$(find proj -maxdepth 4 -name settings.gradle.kts | head -1)
+            if [ -z "$f" ]; then
+              echo "settings.gradle.kts tidak ada di dalam zip"
+              exit 1
+            fi
           fi
           dir=$(dirname "$f")
           echo "Proyek ada di: $dir"
